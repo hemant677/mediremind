@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Medicine Reminder System</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <!-- PWA Settings -->
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+    <meta name="theme-color" content="#0d6efd">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-192x192.png') }}">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url_for('main.index') }}">MediRemind</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    {% if current_user.is_authenticated %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('main.dashboard') }}">Dashboard</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('medicine.list_medicines') }}">Medicines</a>
+                        </li>
+                        {% if current_user.role == 'admin' %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('admin.dashboard') }}">Admin</a>
+                        </li>
+                        {% endif %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('auth.logout') }}">Logout</a>
+                        </li>
+                    {% else %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('auth.login') }}">Login</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('auth.register') }}">Register</a>
+                        </li>
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+        
+        {% block content %}{% endblock %}
+    </div>
+
+    <!-- Reminder Modal -->
+    <div class="modal fade" id="reminderModal" tabindex="-1" aria-labelledby="reminderModalLabel" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-primary">
+          <div class="modal-header bg-primary text-white">
+            <h5 class="modal-title" id="reminderModalLabel">🔔 Time for your Medicine!</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close" id="stopAlarmBtn"></button>
+          </div>
+          <div class="modal-body text-center py-4">
+            <h3 id="reminderMedicineName" class="fw-bold text-dark mb-2"></h3>
+            <p id="reminderDosage" class="lead text-muted"></p>
+            <hr>
+            <div id="reminderActions" class="mt-4">
+                <!-- Action buttons will be injected here -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Request Notification Permission on load
+        if ("Notification" in window) {
+            Notification.requestPermission();
+        }
+
+        // Register Service Worker for PWA
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/static/sw.js')
+                    .then(registration => console.log('ServiceWorker registration successful'))
+                    .catch(err => console.log('ServiceWorker registration failed: ', err));
+            });
+        }
+
+
+        {% if current_user.is_authenticated %}
+        let audioCtx = null;
+        let alarmInterval = null;
+        let isAlarmPlaying = false;
+        let currentModal = null;
+
+        function playBeep() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            oscillator.type = 'sine';
+            oscillator.frequency.value = 800; // Hz
+            
+            gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+            gainNode.gain.linearRampToValueAtTime(1, audioCtx.currentTime + 0.05);
+            gainNode.gain.setValueAtTime(1, audioCtx.currentTime + 0.3);
+            gainNode.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.5);
+            
+            oscillator.start(audioCtx.currentTime);
+            oscillator.stop(audioCtx.currentTime + 0.5);
+        }
+
+        function startAlarm() {
+            if (isAlarmPlaying) return;
+            isAlarmPlaying = true;
+            playBeep();
+            alarmInterval = setInterval(playBeep, 1000);
+        }
+
+        function stopAlarm() {
+            isAlarmPlaying = false;
+            if(alarmInterval) clearInterval(alarmInterval);
+        }
+
+        document.getElementById('stopAlarmBtn').addEventListener('click', stopAlarm);
+
+        function checkReminders() {
+            fetch('{{ url_for("main.check_due_reminders") }}')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.due && data.reminders.length > 0 && !isAlarmPlaying) {
+                        const reminder = data.reminders[0]; // show the first one
+                        document.getElementById('reminderMedicineName').innerText = reminder.medicine_name;
+                        document.getElementById('reminderDosage').innerText = 'Dosage: ' + reminder.dosage + ' (' + reminder.time + ')';
+                        
+                        document.getElementById('reminderActions').innerHTML = `
+                            <form action="/schedule/${reminder.id}/take" method="POST" class="d-inline">
+                                <button type="submit" class="btn btn-success btn-lg mx-2" onclick="stopAlarm()">Take Medicine</button>
+                            </form>
+                            <form action="/schedule/${reminder.id}/snooze" method="POST" class="d-inline">
+                                <button type="submit" class="btn btn-outline-secondary btn-lg mx-2" onclick="stopAlarm()">Snooze</button>
+                            </form>
+                        `;
+
+                        if(!currentModal) {
+                            currentModal = new bootstrap.Modal(document.getElementById('reminderModal'));
+                        }
+                        currentModal.show();
+                        startAlarm();
+                        
+                        if ("Notification" in window && Notification.permission === "granted") {
+                            new Notification("Medicine Reminder", {
+                                body: `Time to take ${reminder.medicine_name} (${reminder.dosage})`
+                            });
+                        }
+                    }
+                })
+                .catch(err => console.error("Error checking reminders:", err));
+        }
+
+        // Check every 30 seconds
+        setInterval(checkReminders, 30000);
+        // Initial check 3 seconds after load
+        setTimeout(checkReminders, 3000);
+        
+        // Ensure alarm stops when modal hides
+        document.getElementById('reminderModal').addEventListener('hidden.bs.modal', function () {
+            stopAlarm();
+        });
+        {% endif %}
+    </script>
+
+    {% if current_user.is_authenticated %}
+    <!-- Chatbot Widget -->
+    <button id="chatToggleBtn">💬</button>
+    <div id="chatWidget">
+        <div id="chatHeader">
+            <h5 class="mb-0">MediBot AI</h5>
+            <button class="btn-close btn-close-white" id="chatCloseBtn"></button>
+        </div>
+        <div id="chatMessages">
+            <div class="chat-bubble bot">Hello {{ current_user.name }}! I am MediBot. Ask me any questions about your medications or health.</div>
+        </div>
+        <div id="chatInputContainer">
+            <input type="text" id="chatInput" placeholder="Type a message..." autocomplete="off">
+            <button id="chatSendBtn">➤</button>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('chatToggleBtn').addEventListener('click', () => {
+            document.getElementById('chatWidget').classList.toggle('show');
+            document.getElementById('chatToggleBtn').style.display = 'none';
+        });
+        document.getElementById('chatCloseBtn').addEventListener('click', () => {
+            document.getElementById('chatWidget').classList.remove('show');
+            document.getElementById('chatToggleBtn').style.display = 'block';
+        });
+
+        const chatMessages = document.getElementById('chatMessages');
+        const chatInput = document.getElementById('chatInput');
+        const chatSendBtn = document.getElementById('chatSendBtn');
+
+        function appendMessage(text, sender) {
+            const div = document.createElement('div');
+            div.className = `chat-bubble ${sender}`;
+            div.innerText = text;
+            chatMessages.appendChild(div);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function sendMessage() {
+            const text = chatInput.value.trim();
+            if (!text) return;
+
+            appendMessage(text, 'user');
+            chatInput.value = '';
+
+            // Add loading indicator
+            const loadingId = 'loading-' + Date.now();
+            const loadingDiv = document.createElement('div');
+            loadingDiv.className = 'chat-bubble bot';
+            loadingDiv.id = loadingId;
+            loadingDiv.innerText = 'Typing...';
+            chatMessages.appendChild(loadingDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            fetch('{{ url_for("chatbot.chat") }}', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message: text })
+            })
+            .then(res => res.json())
+            .then(data => {
+                document.getElementById(loadingId).remove();
+                if (data.reply) {
+                    appendMessage(data.reply, 'bot');
+                } else {
+                    appendMessage('Error: No response.', 'bot');
+                }
+            })
+            .catch(err => {
+                document.getElementById(loadingId).remove();
+                appendMessage('Error: Failed to send.', 'bot');
+            });
+        }
+
+        chatSendBtn.addEventListener('click', sendMessage);
+        chatInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendMessage();
+        });
+    </script>
+    {% endif %}
+</body>
+</html>

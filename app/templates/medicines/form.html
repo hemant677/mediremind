@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-5">
+                <h3 class="fw-bold text-primary mb-4">{{ legend }}</h3>
+                <form method="POST" action="" enctype="multipart/form-data">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted">Medicine Name</label>
+                            <input type="text" class="form-control" name="name" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted">Category (e.g., Painkiller, Vitamin)</label>
+                            <input type="text" class="form-control" name="category" required>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted">Dosage (e.g., 500mg, 1 Pill)</label>
+                            <input type="text" class="form-control" name="dosage" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted">Frequency</label>
+                            <select class="form-select" name="frequency">
+                                <option value="Daily">Daily</option>
+                                <option value="Weekly">Weekly</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted">Time of Day</label>
+                            <input type="time" class="form-control" name="time_of_day" value="09:00" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label text-muted">Duration (Days)</label>
+                            <input type="number" class="form-control" name="duration" value="7" min="1" required>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label text-muted">Upload Image (Optional)</label>
+                        <input class="form-control" type="file" name="image" accept="image/*">
+                    </div>
+
+                    <div class="d-flex justify-content-between">
+                        <a href="{{ url_for('medicine.list_medicines') }}" class="btn btn-outline-secondary">Cancel</a>
+                        <button type="submit" class="btn btn-primary px-5">Save Medicine</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

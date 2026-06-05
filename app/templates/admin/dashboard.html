@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h2 class="fw-bold text-primary">Admin Dashboard</h2>
+        <p class="text-muted">System Overview & Statistics</p>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-4 mb-4">
+        <div class="card bg-primary text-white h-100 border-0 shadow">
+            <div class="card-body p-4 text-center">
+                <h1 class="display-3 fw-bold">{{ users_count }}</h1>
+                <h5 class="mb-0">Total Users</h5>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-4">
+        <div class="card bg-success text-white h-100 border-0 shadow">
+            <div class="card-body p-4 text-center">
+                <h1 class="display-3 fw-bold">{{ medicines_count }}</h1>
+                <h5 class="mb-0">Medicines Tracked</h5>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-4">
+        <div class="card bg-info text-white h-100 border-0 shadow">
+            <div class="card-body p-4 text-center">
+                <h1 class="display-3 fw-bold">{{ schedules_count }}</h1>
+                <h5 class="mb-0">Reminders Scheduled</h5>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

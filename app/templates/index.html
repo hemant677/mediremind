@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="jumbotron text-center mt-5 p-5 bg-light rounded-3 shadow-sm">
+    <h1 class="display-4 font-weight-bold text-primary mb-4">Welcome to MediRemind</h1>
+    <p class="lead text-muted">Never miss a dose again. Manage your medicine schedules and get timely reminders easily.</p>
+    <hr class="my-4">
+    <p>Join us to take control of your health.</p>
+    <a class="btn btn-primary btn-lg mt-3" href="{{ url_for('auth.register') }}" role="button">Get Started</a>
+    <a class="btn btn-outline-secondary btn-lg mt-3 ms-2" href="{{ url_for('auth.login') }}" role="button">Login</a>
+</div>
+{% endblock %}
